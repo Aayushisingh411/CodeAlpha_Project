@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FAQ Chatbot — CodeAlpha</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0c14;
+      --surface: #12141f;
+      --card: #181b2e;
+      --border: #252840;
+      --accent: #5865f2;
+      --accent2: #57f287;
+      --user-bubble: #5865f2;
+      --bot-bubble: #1e2138;
+      --text: #dcddde;
+      --muted: #72767d;
+      --radius: 16px;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Top bar */
+    .topbar {
+      width: 100%;
+      max-width: 720px;
+      padding: 18px 20px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .bot-avatar {
+      width: 44px; height: 44px;
+      background: linear-gradient(135deg, var(--accent), #9b5de5);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .bot-info h2 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 16px; font-weight: 700;
+    }
+    .bot-info p { font-size: 12px; color: var(--accent2); display: flex; align-items: center; gap: 5px; }
+    .dot { width: 7px; height: 7px; background: var(--accent2); border-radius: 50%; display: inline-block; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    .badge-small {
+      margin-left: auto;
+      background: rgba(88,101,242,.15);
+      border: 1px solid rgba(88,101,242,.3);
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      text-transform: uppercase;
+    }
+
+    /* Chat window */
+    .chat-window {
+      flex: 1;
+      width: 100%;
+      max-width: 720px;
+      overflow-y: auto;
+      padding: 24px 20px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .message { display: flex; gap: 10px; max-width: 85%; }
+    .message.user { align-self: flex-end; flex-direction: row-reverse; }
+    .message.bot  { align-self: flex-start; }
+
+    .avatar {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .bot .avatar  { background: linear-gradient(135deg, var(--accent), #9b5de5); }
+    .user .avatar { background: linear-gradient(135deg, #43b581, var(--accent2)); }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: 18px;
+      font-size: 14px;
+      line-height: 1.6;
+      position: relative;
+    }
+    .bot .bubble  { background: var(--bot-bubble); border-bottom-left-radius: 4px; color: var(--text); }
+    .user .bubble { background: var(--user-bubble); border-bottom-right-radius: 4px; color: #fff; }
+
+    .confidence {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .conf-bar { flex: 1; height: 3px; background: var(--border); border-radius: 2px; max-width: 100px; }
+    .conf-fill { height: 100%; border-radius: 2px; background: var(--accent2); transition: width .4s; }
+
+    /* Suggestions */
+    .suggestions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .suggest-chip {
+      background: rgba(88,101,242,.12);
+      border: 1px solid rgba(88,101,242,.3);
+      color: #a5aaff;
+      font-size: 12px;
+      padding: 5px 12px;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: background .2s;
+    }
+    .suggest-chip:hover { background: rgba(88,101,242,.25); }
+
+    /* Typing indicator */
+    .typing { display: flex; align-items: center; gap: 5px; padding: 12px 16px; }
+    .typing span {
+      width: 7px; height: 7px;
+      background: var(--muted);
+      border-radius: 50%;
+      animation: bounce 1.2s infinite;
+    }
+    .typing span:nth-child(2) { animation-delay: .2s; }
+    .typing span:nth-child(3) { animation-delay: .4s; }
+    @keyframes bounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-6px)} }
+
+    /* Input area */
+    .input-area {
+      width: 100%;
+      max-width: 720px;
+      padding: 12px 20px 20px;
+      border-top: 1px solid var(--border);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    textarea#userInput {
+      flex: 1;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      padding: 12px 16px;
+      resize: none;
+      outline: none;
+      min-height: 46px;
+      max-height: 120px;
+      transition: border-color .2s;
+      line-height: 1.5;
+    }
+    textarea#userInput:focus { border-color: var(--accent); }
+    textarea#userInput::placeholder { color: var(--muted); }
+
+    .send-btn {
+      width: 46px; height: 46px;
+      background: var(--accent);
+      border: none;
+      border-radius: 12px;
+      color: #fff;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .2s, transform .1s;
+      flex-shrink: 0;
+    }
+    .send-btn:hover { background: #4752c4; }
+    .send-btn:active { transform: scale(0.95); }
+
+    .hint { font-size: 11px; color: var(--muted); text-align: center; margin-top: 8px; }
+  </style>
+</head>
+<body>
+
+<!-- Top bar -->
+<div class="topbar">
+  <div class="bot-avatar">🤖</div>
+  <div class="bot-info">
+    <h2>CodeAlpha Assistant</h2>
+    <p><span class="dot"></span> Online — Ask me anything</p>
+  </div>
+  <span class="badge-small">CodeAlpha Task 2</span>
+</div>
+
+<!-- Chat window -->
+<div class="chat-window" id="chatWindow"></div>
+
+<!-- Input -->
+<div class="input-area">
+  <div class="input-row">
+    <textarea id="userInput" placeholder="Ask a question…" rows="1"></textarea>
+    <button class="send-btn" id="sendBtn">➤</button>
+  </div>
+  <div class="hint">Press Enter to send · Shift+Enter for new line</div>
+</div>
+
+<script>
+// ──────────────────────────────────────────────
+// FAQ KNOWLEDGE BASE
+// ──────────────────────────────────────────────
+const FAQ = [
+  {
+    questions: ["what is codealpha","tell me about codealpha","who is codealpha","about codealpha","what does codealpha do"],
+    answer: "CodeAlpha is a leading software development company dedicated to driving innovation and excellence across emerging technologies. We build real-world AI, web, and mobile solutions."
+  },
+  {
+    questions: ["how do i apply for internship","how to join internship","internship application","apply codealpha"],
+    answer: "You can apply for an internship at CodeAlpha by visiting our website at www.codealpha.tech and filling out the internship application form. We offer domain-specific tracks including AI, web development, and more."
+  },
+  {
+    questions: ["what perks do interns get","internship benefits","what will i get","certificate","offer letter"],
+    answer: "CodeAlpha interns receive: ✅ Internship Offer Letter, ✅ QR-Verified Completion Certificate, ✅ Unique ID Certificate, ✅ Letter of Recommendation (based on performance), ✅ Job Placement Support, and ✅ Resume Building Support."
+  },
+  {
+    questions: ["how many tasks do i need to complete","minimum tasks","task requirement","how many projects"],
+    answer: "You need to complete a minimum of 2 or 3 tasks out of the 4 listed in your domain. Submitting only 1 task will be considered incomplete, and the certificate will not be issued."
+  },
+  {
+    questions: ["how to submit task","submission process","how to submit","submit project","submission form"],
+    answer: "A submission form will be shared in your WhatsApp group. Submit your completed tasks through that form only. Also upload your code to GitHub in a repo named 'CodeAlpha_ProjectName' and post a LinkedIn video with your GitHub link."
+  },
+  {
+    questions: ["github repository name","repo name","how to name github repo","github naming"],
+    answer: "Your GitHub repository must be named in this format: CodeAlpha_ProjectName — for example, 'CodeAlpha_LanguageTranslation' or 'CodeAlpha_Chatbot'."
+  },
+  {
+    questions: ["linkedin post","how to share on linkedin","linkedin requirement","what to post linkedin"],
+    answer: "Share your internship status on LinkedIn by tagging @CodeAlpha. Also post a video explaining your completed project along with the GitHub repo link."
+  },
+  {
+    questions: ["contact codealpha","how to reach codealpha","support email","whatsapp codealpha"],
+    answer: "You can reach CodeAlpha via:\n📧 Email: services@codealpha.tech or services.codealpha@gmail.com\n📱 WhatsApp: +91 9336576683\n🌐 Website: www.codealpha.tech"
+  },
+  {
+    questions: ["what is task 1","language translation task","task 1 details"],
+    answer: "Task 1 is a Language Translation Tool. You build a UI where users enter text and choose source/target languages, then use an API like Google Translate or MyMemory to translate and display the result. Optionally add copy or text-to-speech features."
+  },
+  {
+    questions: ["what is task 2","chatbot faq task","task 2 details","faq chatbot"],
+    answer: "Task 2 is a Chatbot for FAQs. You collect FAQs, preprocess them with NLP (tokenizing, cleaning), match user questions using cosine similarity or intent matching, and display the best answer — just like this chatbot!"
+  },
+  {
+    questions: ["what is task 3","music generation","ai music","task 3"],
+    answer: "Task 3 is Music Generation with AI. You collect MIDI data, preprocess it into note sequences using music21, and train a deep learning model (LSTM or GAN) to generate new music. Then convert output to MIDI audio."
+  },
+  {
+    questions: ["what is task 4","object detection","tracking","yolo task","task 4"],
+    answer: "Task 4 is Object Detection and Tracking. You use OpenCV for video input, a pre-trained model (YOLO or Faster R-CNN) for detection, draw bounding boxes, and apply SORT or Deep SORT tracking — all displayed in real time."
+  },
+  {
+    questions: ["letter of recommendation","lor","recommendation letter","performance review"],
+    answer: "A Letter of Recommendation is provided based on your performance during the internship. Complete your tasks well, submit on time, and maintain good communication to improve your chances."
+  },
+  {
+    questions: ["internship duration","how long is internship","timeline","when does internship end"],
+    answer: "The internship duration varies by cohort. Check your offer letter or WhatsApp group for the specific start and end dates for your batch."
+  },
+  {
+    questions: ["hello","hi","hey","hii","helo","greetings"],
+    answer: "Hello! 👋 I'm the CodeAlpha FAQ Assistant. Ask me anything about the internship — tasks, submission, certificates, GitHub, LinkedIn, or how to contact us!"
+  },
+  {
+    questions: ["thanks","thank you","thankyou","great","awesome","perfect"],
+    answer: "You're welcome! 😊 Feel free to ask if you have more questions about the CodeAlpha internship. All the best with your tasks! 🚀"
+  },
+  {
+    questions: ["bye","goodbye","see you","exit","quit"],
+    answer: "Goodbye! 👋 Best of luck with your CodeAlpha internship tasks. Don't forget to submit on time and post on LinkedIn!"
+  }
+];
+
+// ──────────────────────────────────────────────
+// NLP: Tokenize + TF-IDF Cosine Similarity
+// ──────────────────────────────────────────────
+const STOP_WORDS = new Set([
+  "a","an","the","is","it","in","on","at","to","for","of","and","or",
+  "but","are","was","were","be","been","has","have","had","do","does",
+  "did","will","would","could","should","may","might","can","i","me",
+  "my","we","our","you","your","he","she","they","their","this","that",
+  "with","about","how","what","when","where","who","which"
+]);
+
+function tokenize(text) {
+  return text.toLowerCase().replace(/[^a-z0-9\s]/g,'').split(/\s+/).filter(t => t && !STOP_WORDS.has(t));
+}
+
+function tfVector(tokens) {
+  const vec = {};
+  tokens.forEach(t => { vec[t] = (vec[t]||0) + 1; });
+  const len = Object.keys(vec).length || 1;
+  Object.keys(vec).forEach(k => vec[k] /= len);
+  return vec;
+}
+
+function cosineSim(v1, v2) {
+  const keys = new Set([...Object.keys(v1), ...Object.keys(v2)]);
+  let dot = 0, n1 = 0, n2 = 0;
+  keys.forEach(k => {
+    dot += (v1[k]||0) * (v2[k]||0);
+    n1  += ((v1[k]||0)**2);
+    n2  += ((v2[k]||0)**2);
+  });
+  return (n1===0||n2===0) ? 0 : dot / (Math.sqrt(n1) * Math.sqrt(n2));
+}
+
+function findBestAnswer(query) {
+  const qVec = tfVector(tokenize(query));
+  let best = null, bestScore = 0;
+
+  FAQ.forEach(faq => {
+    faq.questions.forEach(q => {
+      const score = cosineSim(qVec, tfVector(tokenize(q)));
+      if (score > bestScore) { bestScore = score; best = faq; }
+    });
+  });
+
+  return { faq: best, score: bestScore };
+}
+
+// ──────────────────────────────────────────────
+// UI
+// ──────────────────────────────────────────────
+const chatWindow = document.getElementById('chatWindow');
+const userInput  = document.getElementById('userInput');
+const sendBtn    = document.getElementById('sendBtn');
+
+const SUGGESTIONS = [
+  "What is CodeAlpha?",
+  "How do I submit my task?",
+  "What perks do interns get?",
+  "How many tasks must I complete?",
+  "What is Task 1?",
+  "Contact CodeAlpha"
+];
+
+function addMessage(role, html, confidence = null) {
+  const wrap = document.createElement('div');
+  wrap.className = `message ${role}`;
+
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  avatar.textContent = role === 'bot' ? '🤖' : '👤';
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.innerHTML = html.replace(/\n/g,'<br>');
+
+  if (role === 'bot' && confidence !== null) {
+    const conf = document.createElement('div');
+    conf.className = 'confidence';
+    conf.innerHTML = `Match <div class="conf-bar"><div class="conf-fill" style="width:${Math.round(confidence*100)}%"></div></div> ${Math.round(confidence*100)}%`;
+    bubble.appendChild(conf);
+  }
+
+  wrap.appendChild(avatar);
+  wrap.appendChild(bubble);
+  chatWindow.appendChild(wrap);
+  scrollToBottom();
+  return wrap;
+}
+
+function addTyping() {
+  const wrap = document.createElement('div');
+  wrap.className = 'message bot';
+  wrap.id = 'typing';
+  wrap.innerHTML = `<div class="avatar">🤖</div><div class="bubble"><div class="typing"><span></span><span></span><span></span></div></div>`;
+  chatWindow.appendChild(wrap);
+  scrollToBottom();
+}
+function removeTyping() {
+  const t = document.getElementById('typing');
+  if (t) t.remove();
+}
+
+function addSuggestions() {
+  const div = document.createElement('div');
+  div.className = 'suggestions';
+  div.id = 'suggestions';
+  SUGGESTIONS.forEach(s => {
+    const chip = document.createElement('button');
+    chip.className = 'suggest-chip';
+    chip.textContent = s;
+    chip.addEventListener('click', () => { div.remove(); processQuery(s); });
+    div.appendChild(chip);
+  });
+  chatWindow.appendChild(div);
+  scrollToBottom();
+}
+
+function scrollToBottom() {
+  chatWindow.scrollTop = chatWindow.scrollHeight;
+}
+
+function processQuery(text) {
+  addMessage('user', text);
+  addTyping();
+  setTimeout(() => {
+    removeTyping();
+    const { faq, score } = findBestAnswer(text);
+    if (faq && score > 0.05) {
+      addMessage('bot', faq.answer, score);
+    } else {
+      addMessage('bot', "🤔 I'm not sure about that. Try rephrasing or ask about: tasks, submission, certificates, GitHub, LinkedIn, or CodeAlpha contact info.", 0);
+    }
+    scrollToBottom();
+  }, 700 + Math.random()*400);
+}
+
+function handleSend() {
+  const text = userInput.value.trim();
+  if (!text) return;
+  document.getElementById('suggestions')?.remove();
+  userInput.value = '';
+  userInput.style.height = 'auto';
+  processQuery(text);
+}
+
+sendBtn.addEventListener('click', handleSend);
+userInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
+});
+userInput.addEventListener('input', () => {
+  userInput.style.height = 'auto';
+  userInput.style.height = Math.min(userInput.scrollHeight, 120) + 'px';
+});
+
+// Welcome message
+setTimeout(() => {
+  addMessage('bot', "👋 Hi! I'm the <strong>CodeAlpha Internship Assistant</strong>. I can answer questions about tasks, submission, certificates, GitHub, LinkedIn requirements, and more.<br><br>Choose a topic or type your question:");
+  addSuggestions();
+}, 300);
+</script>
+</body>
+</html>
